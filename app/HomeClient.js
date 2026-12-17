@@ -167,7 +167,7 @@ export default function HomeClient({ reviews: initialReviews, categories }) {
 // ─── Quick Post Card ───
 function QuickPostCard({ review, meta }) {
   const photos = typeof review.personalPhotos === 'string' ? JSON.parse(review.personalPhotos) : (review.personalPhotos || []);
-  const metaEntries = Object.entries(meta).filter(([k, v]) => v && !k.startsWith('_'));
+  const metaEntries = Object.entries(meta).filter(([k, v]) => v && !k.startsWith('_') && k !== 'season' && k !== 'episodeCount');
   const bodyText = (review.body || '').replace(/\r\n/g, '\n');
   const isLong = bodyText.length > 1000;
   const badgeClass = `cat-badge-${review.category?.slug || ''}`;
@@ -197,6 +197,9 @@ function QuickPostCard({ review, meta }) {
           <a href={`/r/${review.slug}`}>
             <h2 className="font-display text-xl font-bold mb-2 hover:text-accent transition-colors leading-snug">{review.title}</h2>
           </a>
+          {meta.season && (
+            <p className="text-sm font-semibold text-accent mb-1">{meta.season}{meta.episodeCount ? ` · ${meta.episodeCount} episodes` : ''}</p>
+          )}
           {metaEntries.length > 0 && (
             <p className="text-sm text-muted mb-3">
               {metaEntries.map(([, v], i) => (<span key={i}>{v}{i < metaEntries.length - 1 && <span className="mx-1.5 text-border">·</span>}</span>))}
@@ -230,7 +233,7 @@ function QuickPostCard({ review, meta }) {
 
 // ─── Full Post Card ───
 function FullPostCard({ review, meta }) {
-  const metaEntries = Object.entries(meta).filter(([k, v]) => v && !k.startsWith('_'));
+  const metaEntries = Object.entries(meta).filter(([k, v]) => v && !k.startsWith('_') && k !== 'season' && k !== 'episodeCount');
   const badgeClass = `cat-badge-${review.category?.slug || ''}`;
   const bodyText = (review.body || '').replace(/\r\n/g, '\n');
   const bodyPreview = bodyText.split('\n').slice(0, 3).join('\n');
@@ -256,6 +259,9 @@ function FullPostCard({ review, meta }) {
         <a href={`/r/${review.slug}`}>
           <h2 className="font-display text-2xl font-bold mb-2 hover:text-accent transition-colors leading-snug">{review.title}</h2>
         </a>
+        {meta.season && (
+          <p className="text-sm font-semibold text-accent mb-1">{meta.season}{meta.episodeCount ? ` · ${meta.episodeCount} episodes` : ''}</p>
+        )}
         {metaEntries.length > 0 && (
           <p className="text-sm text-muted mb-3">
             {metaEntries.map(([, v], i) => (<span key={i}>{v}{i < metaEntries.length - 1 && <span className="mx-1.5 text-border">·</span>}</span>))}
