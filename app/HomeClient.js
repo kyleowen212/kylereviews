@@ -174,7 +174,7 @@ function QuickPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
-      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
+      <div className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
       <div className="flex gap-5 p-6 pt-4">
         <div className="flex-shrink-0 w-28">
           {review.coverImage ? (
@@ -241,7 +241,7 @@ function FullPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
-      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
+      <div className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
       {review.coverImage && (
         <a href={`/r/${review.slug}`}>
           <img src={review.coverImage} alt={review.title} className="w-full h-48 object-cover"
@@ -292,7 +292,7 @@ function ListPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
-      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
+      <div className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
       {review.coverImage && (
         <a href={`/r/${review.slug}`}>
           <img src={review.coverImage} alt={review.title} className="w-full h-40 object-cover"
