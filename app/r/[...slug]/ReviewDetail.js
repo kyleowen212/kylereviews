@@ -68,10 +68,20 @@ export default function ReviewDetail({ review }) {
             {/* Title */}
             <h1 className="font-display text-4xl font-bold mb-4 leading-tight">{review.title}</h1>
 
+            {/* Season callout for TV shows */}
+            {meta.season && (
+              <div className="flex items-center gap-2 mb-4">
+                <span className="font-display text-lg font-bold text-accent">{meta.season}</span>
+                {meta.episodeCount && (
+                  <span className="text-sm text-muted">· {meta.episodeCount} episodes</span>
+                )}
+              </div>
+            )}
+
             {/* Metadata */}
-            {metaEntries.length > 0 && (
+            {metaEntries.filter(([k]) => k !== 'season' && k !== 'episodeCount').length > 0 && (
               <div className="flex flex-wrap gap-2 mb-6">
-                {metaEntries.map(([key, value]) => (
+                {metaEntries.filter(([k]) => k !== 'season' && k !== 'episodeCount').map(([key, value]) => (
                   <span key={key} className="text-sm bg-gray-100 px-3 py-1 rounded-lg text-ink/70">{value}</span>
                 ))}
               </div>
