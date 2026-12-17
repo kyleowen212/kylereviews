@@ -174,7 +174,8 @@ function QuickPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
-      <div className="flex gap-5 p-6">
+      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
+      <div className="flex gap-5 p-6 pt-4">
         <div className="flex-shrink-0 w-28">
           {review.coverImage ? (
             <img src={review.coverImage} alt={review.title} className="w-full rounded-lg object-cover"
@@ -188,7 +189,6 @@ function QuickPostCard({ review, meta }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2 flex-wrap">
-            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badgeClass}`}>{review.category?.icon} {review.category?.name}</span>
             {review.rating != null && (
               <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getRatingColor(review.rating)}`}>{review.rating}</span>
             )}
@@ -241,6 +241,7 @@ function FullPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
+      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
       {review.coverImage && (
         <a href={`/r/${review.slug}`}>
           <img src={review.coverImage} alt={review.title} className="w-full h-48 object-cover"
@@ -249,7 +250,6 @@ function FullPostCard({ review, meta }) {
       )}
       <div className="p-6">
         <div className="flex items-center gap-2 mb-2 flex-wrap">
-          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badgeClass}`}>{review.category?.icon} {review.category?.name}</span>
           <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded font-medium">Article</span>
           {review.rating != null && (
             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${getRatingColor(review.rating)}`}>{review.rating}</span>
@@ -292,6 +292,7 @@ function ListPostCard({ review, meta }) {
 
   return (
     <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
+      <div className={`flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold ${badgeClass}`}>{review.category?.icon} {review.category?.name}</div>
       {review.coverImage && (
         <a href={`/r/${review.slug}`}>
           <img src={review.coverImage} alt={review.title} className="w-full h-40 object-cover"
@@ -300,7 +301,6 @@ function ListPostCard({ review, meta }) {
       )}
       <div className="p-6">
         <div className="flex items-center gap-2 mb-2 flex-wrap">
-          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badgeClass}`}>{review.category?.icon} {review.category?.name}</span>
           <span className="text-xs bg-yellow-50 text-yellow-800 px-1.5 py-0.5 rounded font-medium">Top {listItems.length}</span>
           <span className="text-xs text-muted">{new Date(review.publishedAt || review.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </div>
