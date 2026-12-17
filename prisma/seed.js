@@ -190,6 +190,16 @@ const categories = [
       url: { label: 'URL', type: 'url' },
     }),
   },
+  {
+    slug: 'list',
+    name: 'Top 10 List',
+    icon: '📋',
+    sortOrder: 15,
+    apiSource: 'none',
+    metaFields: JSON.stringify({
+      theme: { label: 'Theme / Year', type: 'text' },
+    }),
+  },
 ];
 
 async function main() {

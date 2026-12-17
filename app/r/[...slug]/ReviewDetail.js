@@ -1,50 +1,10 @@
 'use client';
-// app/r/[...slug]/ReviewDetail.js — v6: spoilers, article banners, captions
+// app/r/[...slug]/ReviewDetail.js — v7: shared components, YouTube restricted to Video
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-
-function getRatingColor(rating) {
-  if (rating >= 90) return 'bg-green-100 text-green-900';
-  if (rating >= 75) return 'bg-green-50 text-green-800';
-  if (rating >= 60) return 'bg-yellow-100 text-yellow-800';
-  if (rating >= 40) return 'bg-orange-100 text-orange-800';
-  return 'bg-red-100 text-red-800';
-}
-
-// ─── Spoiler Support ───
-function SpoilerText({ children }) {
-  const [revealed, setRevealed] = useState(false);
-  return (
-    <span onClick={() => setRevealed(!revealed)}
-      className={`cursor-pointer rounded px-0.5 transition-all duration-200 ${revealed ? 'bg-transparent' : 'bg-ink/80 text-transparent select-none hover:bg-ink/60'}`}
-      title={revealed ? 'Click to hide' : 'Click to reveal spoiler'}>
-      {children}
-    </span>
-  );
-}
-
-function processSpoilers(text) {
-  return (text || '').replace(/\|\|(.+?)\|\|/g, '%%SPOILER_START%%$1%%SPOILER_END%%');
-}
-
-function renderSpoilerChildren(children) {
-  if (typeof children === 'string') {
-    const parts = children.split(/(%%SPOILER_START%%.*?%%SPOILER_END%%)/g);
-    if (parts.length === 1) return children;
-    return parts.map((part, i) => {
-      const match = part.match(/%%SPOILER_START%%(.+?)%%SPOILER_END%%/);
-      if (match) return <SpoilerText key={i}>{match[1]}</SpoilerText>;
-      return part;
-    });
-  }
-  if (Array.isArray(children)) {
-    return children.map((child) => {
-      if (typeof child === 'string') return renderSpoilerChildren(child);
-      return child;
-    });
-  }
-  return children;
-}
+import { getRatingColor } from '../../components/rating';
+import { renderSpoilerChildren, processSpoilers } from '../../components/SpoilerMarkdown';
+import { EmbedBlockLarge } from '../../components/EmbedBlock';
 
 export default function ReviewDetail({ review }) {
   const meta = typeof review.metadata === 'string' ? JSON.parse(review.metadata) : (review.metadata || {});
@@ -52,6 +12,8 @@ export default function ReviewDetail({ review }) {
   const metaEntries = Object.entries(meta).filter(([k, v]) => v && !k.startsWith('_'));
   const catSlug = review.category?.slug || '';
   const isFullPost = meta._postMode === 'full';
+  const isListPost = meta._postMode === 'list';
+  const listItems = Array.isArray(meta._listItems) ? meta._listItems : [];
 
   const processedBody = processSpoilers(
     (review.body || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n')
@@ -62,12 +24,12 @@ export default function ReviewDetail({ review }) {
   // - Movies/TV with backdrop: full-width banner
   // - Everything else: floated left
   const hasBackdrop = !!meta._backdrop;
-  const showBanner = isFullPost || hasBackdrop;
+  const showBanner = isFullPost || isListPost || hasBackdrop;
   const bannerSrc = hasBackdrop ? meta._backdrop : review.coverImage;
 
   return (
     <div className="min-h-screen bg-paper">
-      <header style={{ borderBottom: '2px solid #2956a8' }} className="bg-white">
+      <header className="bg-white border-b-2 border-accent">
         <div className="max-w-3xl mx-auto px-4 py-4">
           <a href="/" className="font-display text-2xl text-ink hover:text-accent transition-colors">
             kyle<span className="text-accent">.reviews</span>
@@ -92,6 +54,7 @@ export default function ReviewDetail({ review }) {
                 {review.category?.icon} {review.category?.name}
               </span>
               {isFullPost && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded font-medium">Article</span>}
+              {isListPost && <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">Top {listItems.length}</span>}
               {review.rating != null && (
                 <span className={`text-sm font-bold px-2.5 py-0.5 rounded-full ${getRatingColor(review.rating)}`}>{review.rating}<span className="font-normal text-xs opacity-70">/100</span></span>
               )}
@@ -124,47 +87,84 @@ export default function ReviewDetail({ review }) {
               </div>
             )}
 
-            {/* Body */}
-            <div className="prose prose-lg max-w-none mb-8">
-              <ReactMarkdown
-                components={{
-                  img: ({ src, alt }) => (
-                    <figure className="my-6">
-                      <img src={src} alt={alt || ''}
-                        className="rounded-xl shadow-sm max-w-full"
-                        style={{ maxHeight: '600px' }} />
-                      {alt && <figcaption className="text-center text-sm text-muted mt-2">{alt}</figcaption>}
-                    </figure>
-                  ),
-                  h2: ({ children }) => (
-                    <h2 className="font-display text-2xl font-bold mt-8 mb-3">{children}</h2>
-                  ),
-                  h3: ({ children }) => (
-                    <h3 className="font-display text-xl font-bold mt-6 mb-2">{children}</h3>
-                  ),
-                  hr: () => (
-                    <hr className="my-8 border-border" />
-                  ),
-                  a: ({ href, children }) => (
-                    <a href={href} className="text-accent underline decoration-accent-wash underline-offset-2 hover:decoration-accent" target="_blank" rel="noopener noreferrer">{children}</a>
-                  ),
-                  p: ({ children }) => (
-                    <p className="mb-4 leading-relaxed">{renderSpoilerChildren(children)}</p>
-                  ),
-                  blockquote: ({ children }) => (
-                    <blockquote className="border-l-4 border-accent pl-4 my-6 italic text-ink/70">{children}</blockquote>
-                  ),
-                }}
-              >
-                {processedBody}
-              </ReactMarkdown>
-            </div>
+            {/* Body / intro text */}
+            {processedBody.trim() && (
+              <div className="prose prose-lg max-w-none mb-8">
+                <ReactMarkdown
+                  components={{
+                    img: ({ src, alt }) => (
+                      <figure className="my-6">
+                        <img src={src} alt={alt || ''}
+                          className="rounded-xl shadow-sm max-w-full"
+                          style={{ maxHeight: '600px' }} />
+                        {alt && <figcaption className="text-center text-sm text-muted mt-2">{alt}</figcaption>}
+                      </figure>
+                    ),
+                    h2: ({ children }) => (
+                      <h2 className="font-display text-2xl font-bold mt-8 mb-3">{children}</h2>
+                    ),
+                    h3: ({ children }) => (
+                      <h3 className="font-display text-xl font-bold mt-6 mb-2">{children}</h3>
+                    ),
+                    hr: () => (
+                      <hr className="my-8 border-border" />
+                    ),
+                    a: ({ href, children }) => (
+                      <a href={href} className="text-accent underline decoration-accent-wash underline-offset-2 hover:decoration-accent" target="_blank" rel="noopener noreferrer">{children}</a>
+                    ),
+                    p: ({ children }) => (
+                      <p className="mb-4 leading-relaxed">{renderSpoilerChildren(children)}</p>
+                    ),
+                    blockquote: ({ children }) => (
+                      <blockquote className="border-l-4 border-accent pl-4 my-6 italic text-ink/70">{children}</blockquote>
+                    ),
+                  }}
+                >
+                  {processedBody}
+                </ReactMarkdown>
+              </div>
+            )}
 
             {/* Clear float */}
             <div style={{ clear: 'both' }} />
 
+            {/* Ranked list items (list posts) */}
+            {isListPost && listItems.length > 0 && (
+              <div className="mb-8 space-y-6">
+                {listItems.map((item, i) => (
+                  <div key={i} className="flex gap-4 items-start p-4 rounded-xl bg-gray-50 border border-border">
+                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-accent text-white font-display font-bold text-lg flex items-center justify-center">
+                      {item.rank || i + 1}
+                    </div>
+                    {item.image && (
+                      <img src={item.image} alt={item.title || ''}
+                        className="flex-shrink-0 w-20 h-20 rounded-lg object-cover shadow-sm"
+                        onError={(e) => { e.target.style.display = 'none'; }} />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-display text-xl font-bold leading-snug">{item.title}</h3>
+                      {item.description && (
+                        <div className="mt-1 text-ink/70 text-sm leading-relaxed prose prose-sm max-w-none">
+                          <ReactMarkdown
+                            components={{
+                              p: ({ children }) => <p className="mb-2 last:mb-0">{renderSpoilerChildren(children)}</p>,
+                              a: ({ href, children }) => (
+                                <a href={href} className="text-accent underline" target="_blank" rel="noopener noreferrer">{children}</a>
+                              ),
+                            }}
+                          >
+                            {item.description}
+                          </ReactMarkdown>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Gallery photos with captions (quick posts only) */}
-            {!isFullPost && photos.length > 0 && (
+            {!isFullPost && !isListPost && photos.length > 0 && (
               <div className="mb-8">
                 <h3 className="font-display text-lg mb-3">Photos</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -183,33 +183,8 @@ export default function ReviewDetail({ review }) {
             )}
 
             {/* Embeds */}
-            {review.embedUrl && review.embedType === 'youtube' && (
-              <div className="mb-8 aspect-video rounded-xl overflow-hidden shadow-sm">
-                <iframe src={review.embedUrl} className="w-full h-full" allowFullScreen
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
-              </div>
-            )}
-            {review.embedUrl && review.embedType === 'spotify' && (
-              <div className="mb-8">
-                <iframe src={review.embedUrl} width="100%" height="352" frameBorder="0"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  className="rounded-xl" />
-              </div>
-            )}
-            {review.embedUrl && review.embedType === 'qobuz' && (
-              <div className="mb-8">
-                <iframe src={review.embedUrl} width="378" height="390" frameBorder="0"
-                  className="rounded-xl" allow="autoplay; encrypted-media" />
-              </div>
-            )}
-            {review.embedUrl && review.embedType === 'apple-music' && (
-              <div className="mb-8">
-                <iframe src={review.embedUrl} width="100%" height="450" frameBorder="0"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  className="rounded-xl"
-                  sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" />
-              </div>
-            )}
+            <EmbedBlockLarge embedUrl={review.embedUrl} embedType={review.embedType}
+              categorySlug={catSlug} className="mb-8" />
           </div>
         </div>
 

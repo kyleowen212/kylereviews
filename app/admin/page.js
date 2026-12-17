@@ -39,7 +39,7 @@ function renderSpoilerChildren(children) {
   return children;
 }
 
-const MANUAL_ONLY_SLUGS = ['experience', 'recipe', 'podcast', 'product', 'live-event', 'link', 'game', 'application', 'video'];
+const MANUAL_ONLY_SLUGS = ['experience', 'recipe', 'podcast', 'product', 'live-event', 'link', 'game', 'application', 'video', 'list'];
 
 // ─── Login ───
 function LoginForm({ onLogin }) {
@@ -798,6 +798,166 @@ function FullPostForm({ categories, initialData, editMode, onSave, onCancel }) {
   );
 }
 
+// ─── List Post Form (Top 10) ───
+function ListPostForm({ categories, initialData, editMode, onSave, onCancel }) {
+  const [saving, setSaving] = useState(false);
+  const listCategory = categories.find((c) => c.slug === 'list');
+
+  const emptyItems = () => Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, title: '', description: '', image: '' }));
+
+  const [form, setForm] = useState(() => {
+    if (editMode && initialData) {
+      const meta = parseMeta(initialData.metadata);
+      return {
+        title: initialData.title || '',
+        body: initialData.body || '',
+        coverImage: initialData.coverImage || '',
+        published: initialData.published ?? true,
+        publishedAt: initialData.publishedAt ? new Date(initialData.publishedAt).toISOString().slice(0, 16) : '',
+        theme: meta.theme || '',
+        listItems: Array.isArray(meta._listItems) ? meta._listItems : emptyItems(),
+      };
+    }
+    return { title: '', body: '', coverImage: '', published: true, publishedAt: '', theme: '', listItems: emptyItems() };
+  });
+
+  const updateItem = (idx, field, value) => {
+    const items = [...form.listItems];
+    items[idx] = { ...items[idx], [field]: value };
+    setForm({ ...form, listItems: items });
+  };
+
+  const addItem = () => {
+    if (form.listItems.length >= 25) return;
+    setForm({ ...form, listItems: [...form.listItems, { rank: form.listItems.length + 1, title: '', description: '', image: '' }] });
+  };
+
+  const removeItem = (idx) => {
+    if (form.listItems.length <= 1) return;
+    const items = form.listItems.filter((_, i) => i !== idx).map((item, i) => ({ ...item, rank: i + 1 }));
+    setForm({ ...form, listItems: items });
+  };
+
+  const moveItem = (idx, dir) => {
+    const items = [...form.listItems];
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= items.length) return;
+    [items[idx], items[newIdx]] = [items[newIdx], items[idx]];
+    setForm({ ...form, listItems: items.map((item, i) => ({ ...item, rank: i + 1 })) });
+  };
+
+  const handleImageUpload = async (idx, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await uploadFile(file);
+      updateItem(idx, 'image', url);
+    } catch (err) { console.error('Upload failed:', err); }
+    e.target.value = '';
+  };
+
+  const handleSave = async (publish) => {
+    setSaving(true);
+    try {
+      const filledItems = form.listItems.filter((item) => item.title.trim());
+      await onSave({
+        title: form.title,
+        body: form.body,
+        metadata: {
+          _postMode: 'list',
+          _listItems: filledItems.map((item, i) => ({ ...item, rank: i + 1 })),
+          theme: form.theme,
+        },
+        coverImage: form.coverImage || null,
+        personalPhotos: [],
+        embedUrl: null,
+        embedType: null,
+        rating: null,
+        categoryId: listCategory?.id,
+        published: publish,
+        publishedAt: form.publishedAt || undefined,
+      });
+    } catch (err) { alert('Failed: ' + err.message); }
+    setSaving(false);
+  };
+
+  if (!listCategory) {
+    return <p className="text-muted text-sm">Top 10 List category not found. Run prisma db seed to add it.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Field label="List Title" value={form.title} onChange={(v) => setForm({ ...form, title: v })} placeholder='e.g. "Top 10 Albums of 2026"' />
+        <Field label="Theme / Year" value={form.theme} onChange={(v) => setForm({ ...form, theme: v })} placeholder='e.g. "2026" or "Best Horror"' />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <CoverImageField value={form.coverImage} onChange={(v) => setForm({ ...form, coverImage: v })} />
+        <div>
+          <label className="block text-xs font-medium text-muted mb-1 uppercase tracking-wide">Publish Date</label>
+          <input type="datetime-local" value={form.publishedAt} onChange={(e) => setForm({ ...form, publishedAt: e.target.value })}
+            className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30" />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-muted mb-1 uppercase tracking-wide">Intro (optional)</label>
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })}
+            className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 min-h-[80px] font-mono"
+            placeholder="A short intro for the list (Markdown supported)" />
+        </div>
+      </div>
+
+      {/* List items */}
+      <div>
+        <label className="block text-xs font-medium text-muted mb-2 uppercase tracking-wide">List Items</label>
+        <div className="space-y-3">
+          {form.listItems.map((item, idx) => (
+            <div key={idx} className="flex gap-3 items-start p-3 border border-border rounded-lg bg-gray-50/50 group">
+              <div className="flex flex-col items-center gap-1 pt-1 flex-shrink-0">
+                <span className="text-lg font-display font-bold text-accent w-8 text-center">{idx + 1}</span>
+                <button onClick={() => moveItem(idx, -1)} disabled={idx === 0}
+                  className="text-xs text-muted hover:text-ink disabled:opacity-20">▲</button>
+                <button onClick={() => moveItem(idx, 1)} disabled={idx === form.listItems.length - 1}
+                  className="text-xs text-muted hover:text-ink disabled:opacity-20">▼</button>
+              </div>
+              <div className="flex-1 min-w-0 space-y-2">
+                <input type="text" value={item.title} onChange={(e) => updateItem(idx, 'title', e.target.value)}
+                  placeholder={`#${idx + 1} — Title`}
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/30" />
+                <textarea value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                  placeholder="Why this pick? (optional)"
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 min-h-[48px] font-mono" />
+              </div>
+              <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                {item.image ? (
+                  <div className="relative group/img">
+                    <img src={item.image} alt="" className="w-14 h-14 object-cover rounded-lg border border-border" />
+                    <button onClick={() => updateItem(idx, 'image', '')}
+                      className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-xs opacity-0 group-hover/img:opacity-100 flex items-center justify-center">×</button>
+                  </div>
+                ) : (
+                  <label className="w-14 h-14 rounded-lg border border-dashed border-border flex items-center justify-center cursor-pointer hover:border-accent transition-colors text-muted text-xs">
+                    📷
+                    <input type="file" accept="image/*" onChange={(e) => handleImageUpload(idx, e)} className="hidden" />
+                  </label>
+                )}
+                <button onClick={() => removeItem(idx)}
+                  className="text-xs text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity">✕</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {form.listItems.length < 25 && (
+          <button onClick={addItem}
+            className="mt-2 text-sm text-accent hover:text-accent-light font-medium">+ Add another item</button>
+        )}
+      </div>
+
+      <SaveControls editMode={editMode} saving={saving} disabled={!form.title || !listCategory}
+        onPublish={() => handleSave(true)} onDraft={() => handleSave(false)} onCancel={onCancel} />
+    </div>
+  );
+}
+
 // ─── Shared Save Controls ───
 function SaveControls({ editMode, saving, disabled, onPublish, onDraft, onCancel }) {
   return (
@@ -872,13 +1032,14 @@ function RecentPosts({ reviews, onEdit, onDelete }) {
       <div className="space-y-1">
         {reviews.map((r) => {
           const meta = parseMeta(r.metadata);
-          const isFullPost = meta._postMode === 'full';
+          const postType = meta._postMode;
           return (
             <div key={r.id} className="flex items-center justify-between py-2.5 px-2 border-b border-border last:border-0 hover:bg-gray-50 rounded-lg transition-colors">
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <span>{r.category?.icon}</span>
                 <span className="font-medium text-sm truncate">{r.title}</span>
-                {isFullPost && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded flex-shrink-0">Full</span>}
+                {postType === 'full' && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded flex-shrink-0">Full</span>}
+                {postType === 'list' && <span className="text-xs bg-yellow-50 text-yellow-800 px-1.5 py-0.5 rounded flex-shrink-0">List</span>}
                 {!r.published && <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full flex-shrink-0">Draft</span>}
               </div>
               <div className="flex items-center gap-3 flex-shrink-0 ml-2">
@@ -903,7 +1064,7 @@ export default function AdminDashboard() {
   const [suggestions, setSuggestions] = useState([]);
   const [editingReview, setEditingReview] = useState(null);
   const [formKey, setFormKey] = useState(0);
-  const [postMode, setPostMode] = useState('quick'); // 'quick' | 'full'
+  const [postMode, setPostMode] = useState('quick'); // 'quick' | 'full' | 'list'
 
   const loadData = useCallback(async () => {
     const [catRes, revRes, sugRes] = await Promise.all([
@@ -953,8 +1114,8 @@ export default function AdminDashboard() {
     setAuthenticated(false);
   };
 
-  // Detect if editing a full post
-  const editIsFullPost = editingReview ? (parseMeta(editingReview.metadata)._postMode === 'full') : false;
+  // Detect edit mode type
+  const editPostMode = editingReview ? (parseMeta(editingReview.metadata)._postMode || 'quick') : 'quick';
 
   if (authenticated === null) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted">Loading...</p></div>;
   if (!authenticated) return <LoginForm onLogin={() => { setAuthenticated(true); loadData(); }} />;
@@ -985,7 +1146,11 @@ export default function AdminDashboard() {
                 <button onClick={() => { setEditingReview(null); setFormKey((k) => k + 1); }}
                   className="text-sm text-muted hover:text-ink ml-3 font-body">← Cancel</button>
               </h2>
-              {editIsFullPost ? (
+              {editPostMode === 'list' ? (
+                <ListPostForm key={`edit-list-${editingReview.id}`} categories={categories}
+                  initialData={editingReview} editMode onSave={handleUpdate}
+                  onCancel={() => { setEditingReview(null); setFormKey((k) => k + 1); }} />
+              ) : editPostMode === 'full' ? (
                 <FullPostForm key={`edit-full-${editingReview.id}`} categories={categories}
                   initialData={editingReview} editMode onSave={handleUpdate}
                   onCancel={() => { setEditingReview(null); setFormKey((k) => k + 1); }} />
@@ -1009,12 +1174,18 @@ export default function AdminDashboard() {
                     className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${postMode === 'full' ? 'bg-white shadow-sm text-ink' : 'text-muted hover:text-ink'}`}>
                     Full Post
                   </button>
+                  <button onClick={() => { setPostMode('list'); setFormKey((k) => k + 1); }}
+                    className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${postMode === 'list' ? 'bg-white shadow-sm text-ink' : 'text-muted hover:text-ink'}`}>
+                    📋 Top 10
+                  </button>
                 </div>
               </div>
-              {postMode === 'quick' ? (
-                <QuickPostForm key={`new-quick-${formKey}`} categories={categories} onSave={handleCreate} />
-              ) : (
+              {postMode === 'list' ? (
+                <ListPostForm key={`new-list-${formKey}`} categories={categories} onSave={handleCreate} />
+              ) : postMode === 'full' ? (
                 <FullPostForm key={`new-full-${formKey}`} categories={categories} onSave={handleCreate} />
+              ) : (
+                <QuickPostForm key={`new-quick-${formKey}`} categories={categories} onSave={handleCreate} />
               )}
             </>
           )}

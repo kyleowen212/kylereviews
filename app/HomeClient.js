@@ -1,63 +1,9 @@
 'use client';
-// app/HomeClient.js — v6: spoiler tags, article line breaks, full-width article covers
+// app/HomeClient.js — v7: shared components, YouTube restricted to Video category
 import { useState, useMemo, useRef, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-
-// ─── Spoiler Tag Support ───
-// Syntax: ||spoiler text here|| (Discord-style)
-function SpoilerText({ children }) {
-  const [revealed, setRevealed] = useState(false);
-  return (
-    <span onClick={() => setRevealed(!revealed)}
-      className={`cursor-pointer rounded px-0.5 transition-all duration-200 ${revealed ? 'bg-transparent' : 'bg-ink/80 text-transparent select-none hover:bg-ink/60'}`}
-      title={revealed ? 'Click to hide' : 'Click to reveal spoiler'}>
-      {children}
-    </span>
-  );
-}
-
-function processSpoilers(text) {
-  // Replace ||spoiler|| with placeholder before markdown, then render after
-  return (text || '').replace(/\|\|(.+?)\|\|/g, '%%SPOILER_START%%$1%%SPOILER_END%%');
-}
-
-function renderSpoilerChildren(children) {
-  if (typeof children === 'string') {
-    const parts = children.split(/(%%SPOILER_START%%.*?%%SPOILER_END%%)/g);
-    if (parts.length === 1) return children;
-    return parts.map((part, i) => {
-      const match = part.match(/%%SPOILER_START%%(.+?)%%SPOILER_END%%/);
-      if (match) return <SpoilerText key={i}>{match[1]}</SpoilerText>;
-      return part;
-    });
-  }
-  if (Array.isArray(children)) {
-    return children.map((child, i) => {
-      if (typeof child === 'string') return renderSpoilerChildren(child);
-      return child;
-    });
-  }
-  return children;
-}
-
-// Shared markdown components with spoiler support
-const mdComponents = {
-  p: ({ children }) => <p className="mb-3 leading-relaxed">{renderSpoilerChildren(children)}</p>,
-  blockquote: ({ children }) => <blockquote className="border-l-4 border-accent pl-4 my-4 italic text-ink/70">{children}</blockquote>,
-  img: ({ src, alt }) => <img src={src} alt={alt || ''} className="rounded-lg shadow-sm max-w-full my-2" style={{ maxHeight: '300px' }} />,
-};
-
-function SpoilerMarkdown({ children }) {
-  return <ReactMarkdown components={mdComponents}>{processSpoilers(children)}</ReactMarkdown>;
-}
-
-function getRatingColor(rating) {
-  if (rating >= 90) return 'bg-green-100 text-green-900';
-  if (rating >= 75) return 'bg-green-50 text-green-800';
-  if (rating >= 60) return 'bg-yellow-100 text-yellow-800';
-  if (rating >= 40) return 'bg-orange-100 text-orange-800';
-  return 'bg-red-100 text-red-800';
-}
+import SpoilerMarkdown from './components/SpoilerMarkdown';
+import { getRatingColor } from './components/rating';
+import EmbedBlock from './components/EmbedBlock';
 
 // ─── Collapsible Filter Bar ───
 function FilterBar({ categories, activeCategory, onSelect }) {
@@ -131,7 +77,7 @@ export default function HomeClient({ reviews: initialReviews, categories }) {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 bg-paper/85 backdrop-blur-md" style={{ borderBottom: '2px solid #2956a8' }}>
+      <header className="sticky top-0 z-40 bg-paper/85 backdrop-blur-md border-b-2 border-accent">
         <div className="max-w-6xl mx-auto px-4 py-5 pb-4">
           <div className="flex items-center justify-between mb-4">
             <h1 className="font-display text-3xl tracking-tight">kyle<span className="text-accent">.reviews</span></h1>
@@ -175,9 +121,9 @@ export default function HomeClient({ reviews: initialReviews, categories }) {
             ) : (
               filtered.map((review) => {
                 const meta = typeof review.metadata === 'string' ? JSON.parse(review.metadata) : (review.metadata || {});
-                return meta._postMode === 'full'
-                  ? <FullPostCard key={review.id} review={review} meta={meta} />
-                  : <QuickPostCard key={review.id} review={review} meta={meta} />;
+                if (meta._postMode === 'list') return <ListPostCard key={review.id} review={review} meta={meta} />;
+                if (meta._postMode === 'full') return <FullPostCard key={review.id} review={review} meta={meta} />;
+                return <QuickPostCard key={review.id} review={review} meta={meta} />;
               })
             )}
           </main>
@@ -263,7 +209,6 @@ function QuickPostCard({ review, meta }) {
               <SpoilerMarkdown>{bodyText}</SpoilerMarkdown>
             )}
           </div>
-          {/* See more — above embeds */}
           {isLong && (
             <a href={`/r/${review.slug}`}
               className="inline-block mt-2 mb-2 text-xs bg-accent-wash text-accent px-2.5 py-1 rounded-lg font-medium hover:bg-accent/10 transition-colors">
@@ -275,34 +220,8 @@ function QuickPostCard({ review, meta }) {
               {photos.map((url, i) => (<img key={i} src={url} alt="" className="h-20 rounded-lg object-cover shadow-sm" />))}
             </div>
           )}
-          {/* Inline embeds */}
-          {review.embedUrl && review.embedType === 'youtube' && (
-            <div className="mt-4 aspect-video rounded-lg overflow-hidden shadow-sm">
-              <iframe src={review.embedUrl} className="w-full h-full" allowFullScreen
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
-            </div>
-          )}
-          {review.embedUrl && review.embedType === 'spotify' && (
-            <div className="mt-4">
-              <iframe src={review.embedUrl} width="100%" height="152" frameBorder="0"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                className="rounded-lg" />
-            </div>
-          )}
-          {review.embedUrl && review.embedType === 'qobuz' && (
-            <div className="mt-4">
-              <iframe src={review.embedUrl} width="378" height="390" frameBorder="0"
-                className="rounded-lg" allow="autoplay; encrypted-media" />
-            </div>
-          )}
-          {review.embedUrl && review.embedType === 'apple-music' && (
-            <div className="mt-4">
-              <iframe src={review.embedUrl} width="100%" height="175" frameBorder="0"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                className="rounded-lg"
-                sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" />
-            </div>
-          )}
+          <EmbedBlock embedUrl={review.embedUrl} embedType={review.embedType}
+            categorySlug={review.category?.slug} className="mt-4" />
         </div>
       </div>
     </article>
@@ -345,38 +264,65 @@ function FullPostCard({ review, meta }) {
         <div className="prose prose-sm max-w-none text-ink/80 leading-relaxed">
           <SpoilerMarkdown>{bodyPreview}</SpoilerMarkdown>
         </div>
-        {/* Inline embeds */}
-        {review.embedUrl && review.embedType === 'youtube' && (
-          <div className="mt-4 aspect-video rounded-lg overflow-hidden shadow-sm">
-            <iframe src={review.embedUrl} className="w-full h-full" allowFullScreen
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
-          </div>
-        )}
-        {review.embedUrl && review.embedType === 'spotify' && (
-          <div className="mt-4">
-            <iframe src={review.embedUrl} width="100%" height="152" frameBorder="0"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              className="rounded-lg" />
-          </div>
-        )}
-        {review.embedUrl && review.embedType === 'qobuz' && (
-          <div className="mt-4">
-            <iframe src={review.embedUrl} width="378" height="390" frameBorder="0"
-              className="rounded-lg" allow="autoplay; encrypted-media" />
-          </div>
-        )}
-        {review.embedUrl && review.embedType === 'apple-music' && (
-          <div className="mt-4">
-            <iframe src={review.embedUrl} width="100%" height="175" frameBorder="0"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              className="rounded-lg"
-              sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" />
-          </div>
-        )}
+        <EmbedBlock embedUrl={review.embedUrl} embedType={review.embedType}
+          categorySlug={review.category?.slug} className="mt-4" />
         {hasMore && (
           <a href={`/r/${review.slug}`}
             className="inline-block mt-3 text-accent text-sm font-medium hover:text-accent-light transition-colors">
             Continue reading →
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+// ─── List Post Card (Top 10) ───
+function ListPostCard({ review, meta }) {
+  const listItems = Array.isArray(meta._listItems) ? meta._listItems : [];
+  const badgeClass = `cat-badge-${review.category?.slug || ''}`;
+  const previewItems = listItems.slice(0, 5);
+  const hasMore = listItems.length > 5;
+
+  return (
+    <article id={`review-${review.id}`} className="review-card bg-white rounded-xl border border-border overflow-hidden">
+      {review.coverImage && (
+        <a href={`/r/${review.slug}`}>
+          <img src={review.coverImage} alt={review.title} className="w-full h-40 object-cover"
+            onError={(e) => { e.target.style.display = 'none'; }} />
+        </a>
+      )}
+      <div className="p-6">
+        <div className="flex items-center gap-2 mb-2 flex-wrap">
+          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badgeClass}`}>{review.category?.icon} {review.category?.name}</span>
+          <span className="text-xs bg-yellow-50 text-yellow-800 px-1.5 py-0.5 rounded font-medium">Top {listItems.length}</span>
+          <span className="text-xs text-muted">{new Date(review.publishedAt || review.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+        </div>
+        <a href={`/r/${review.slug}`}>
+          <h2 className="font-display text-2xl font-bold mb-3 hover:text-accent transition-colors leading-snug">{review.title}</h2>
+        </a>
+        {meta.theme && <p className="text-sm text-muted mb-3">{meta.theme}</p>}
+        {review.body && (
+          <div className="prose prose-sm max-w-none text-ink/80 leading-relaxed mb-4">
+            <SpoilerMarkdown>{review.body}</SpoilerMarkdown>
+          </div>
+        )}
+        <ol className="space-y-2">
+          {previewItems.map((item, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span className="flex-shrink-0 w-7 h-7 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center">{item.rank}</span>
+              <div className="flex-1 min-w-0">
+                <span className="font-medium text-sm">{item.title}</span>
+                {item.description && <p className="text-xs text-muted mt-0.5 line-clamp-1">{item.description}</p>}
+              </div>
+              {item.image && <img src={item.image} alt="" className="w-10 h-10 object-cover rounded flex-shrink-0" />}
+            </li>
+          ))}
+        </ol>
+        {hasMore && (
+          <a href={`/r/${review.slug}`}
+            className="inline-block mt-3 text-accent text-sm font-medium hover:text-accent-light transition-colors">
+            See full list ({listItems.length} items) →
           </a>
         )}
       </div>
